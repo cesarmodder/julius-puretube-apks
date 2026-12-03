@@ -1,6 +1,7 @@
 package com.julius.puretubedl
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.WebChromeClient
@@ -49,9 +50,12 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
 
+private const val PURETUBE_HOME_URL = "https://www.youtube.com/"
+
 class MainActivity : ComponentActivity() {
 
     private var engineReady = false
+    private var ytDlpUpdatedThisSession = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +91,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun cleanDownloadUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        return try {
+            val uri = Uri.parse(trimmed)
+            val host = uri.host?.lowercase() ?: ""
+            if (host.contains("youtube.com") || host.contains("youtu.be")) {
+                val videoId = when {
+                    host.contains("youtu.be") -> uri.lastPathSegment
+                    uri.path?.startsWith("/shorts/") == true -> uri.pathSegments.getOrNull(1)
+                    else -> uri.getQueryParameter("v")
+                }
+                if (!videoId.isNullOrBlank()) {
+                    "https://www.youtube.com/watch?v=$videoId"
+                } else {
+                    trimmed
+                }
+            } else {
+                trimmed
+            }
+        } catch (_: Exception) {
+            trimmed
+        }
+    }
+
     private suspend fun downloadMedia(
         rawUrl: String,
         isMp3: Boolean,
@@ -101,15 +129,33 @@ class MainActivity : ComponentActivity() {
                     engineReady = true
                 }
 
+                if (!ytDlpUpdatedThisSession) {
+                    withContext(Dispatchers.Main) {
+                        onStatus("Updating yt-dlp engine...")
+                        onProgress(0.03f)
+                    }
+                    try {
+                        YoutubeDL.getInstance().updateYoutubeDL(
+                            applicationContext,
+                            YoutubeDL.UpdateChannel.STABLE
+                        )
+                    } catch (_: Exception) {
+                        // Proceed with bundled binary if update check fails
+                    }
+                    ytDlpUpdatedThisSession = true
+                }
+
+                val targetUrl = cleanDownloadUrl(rawUrl)
                 val publicDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 val outDir = File(publicDownloads, "JuliusTube")
                 if (!outDir.exists()) {
                     outDir.mkdirs()
                 }
 
-                val request = YoutubeDLRequest(rawUrl.trim()).apply {
+                val request = YoutubeDLRequest(targetUrl).apply {
                     addOption("--no-playlist")
                     addOption("--no-overwrites")
+                    addOption("--extractor-args", "youtube:player_client=android,web")
                     addOption("-o", File(outDir, "%(title)s.%(ext)s").absolutePath)
                     if (isMp3) {
                         addOption("-x")
@@ -123,7 +169,7 @@ class MainActivity : ComponentActivity() {
 
                 withContext(Dispatchers.Main) {
                     onStatus("Downloading to ${outDir.absolutePath}...")
-                    onProgress(0.05f)
+                    onProgress(0.08f)
                 }
 
                 YoutubeDL.getInstance().execute(request) { progress, _, line ->
@@ -169,6 +215,28 @@ private fun isAdUrl(url: String?): Boolean {
     return blockedDomains.any { lower.contains(it) }
 }
 
+private const val PURETUBE_CLEANUP_JS = """
+(function() {
+  const styleId = 'puretube-clean-style';
+  if (!document.getElementById(styleId)) {
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent = `
+      ytm-app-upsell,
+      .mobile-topbar-header-content .ytm-pivot-bar-item-renderer[href*="app"],
+      [data-target-id="engagement-panel-structured-description"] + ytm-promoted-sparkles-web-renderer,
+      ytm-promoted-sparkles-web-renderer,
+      ytm-promoted-video-renderer,
+      ytd-display-ad-renderer,
+      ytd-promoted-sparkles-web-renderer {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+})();
+"""
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun PureTubeScreen(
@@ -176,12 +244,12 @@ fun PureTubeScreen(
     onDownload: suspend (String, Boolean, (Float) -> Unit, (String) -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var urlInput by remember { mutableStateOf("https://m.youtube.com") }
-    var currentPageUrl by remember { mutableStateOf("https://m.youtube.com") }
+    var urlInput by remember { mutableStateOf(PURETUBE_HOME_URL) }
+    var currentPageUrl by remember { mutableStateOf(PURETUBE_HOME_URL) }
     var formatIdx by remember { mutableIntStateOf(0) } // 0 = MP4, 1 = MP3
     var progress by remember { mutableFloatStateOf(0f) }
     var statusText by remember {
-        mutableStateOf(if (engineReady) "Ready — browse & download offline" else "Initializing downloader engine...")
+        mutableStateOf(if (engineReady) "PureTube Ready — browse & download offline" else "Initializing downloader engine...")
     }
     var isDownloading by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -192,7 +260,7 @@ fun PureTubeScreen(
             .padding(10.dp)
     ) {
         Text(
-            text = "JULIUS PURETUBE (AD-BLOCK + OFFLINE DL)",
+            text = "PURETUBE (AD-BLOCK + OFFLINE DL)",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -208,15 +276,16 @@ fun PureTubeScreen(
                 onValueChange = { urlInput = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("URL / Search") }
+                label = { Text("Search or URL") }
             )
             Spacer(modifier = Modifier.width(6.dp))
             Button(
                 onClick = {
-                    val target = if (urlInput.startsWith("http://") || urlInput.startsWith("https://")) {
-                        urlInput.trim()
+                    val raw = urlInput.trim()
+                    val target = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                        raw
                     } else {
-                        "https://m.youtube.com/results?search_query=${urlInput.trim().replace(" ", "+")}"
+                        "https://www.youtube.com/results?search_query=${Uri.encode(raw)}"
                     }
                     urlInput = target
                     webViewRef?.loadUrl(target)
@@ -250,6 +319,16 @@ fun PureTubeScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        urlInput = PURETUBE_HOME_URL
+                        webViewRef?.loadUrl(PURETUBE_HOME_URL)
+                    },
+                    enabled = !isDownloading
+                ) {
+                    Text("Home")
+                }
+                Spacer(modifier = Modifier.width(6.dp))
                 Button(
                     onClick = {
                         if (webViewRef?.canGoBack() == true) {
@@ -313,6 +392,11 @@ fun PureTubeScreen(
                             return super.shouldInterceptRequest(view, request)
                         }
 
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            super.onPageFinished(view, url)
+                            view?.evaluateJavascript(PURETUBE_CLEANUP_JS, null)
+                        }
+
                         override fun doUpdateVisitedHistory(
                             view: WebView?,
                             url: String?,
@@ -325,7 +409,7 @@ fun PureTubeScreen(
                             }
                         }
                     }
-                    loadUrl(urlInput)
+                    loadUrl(PURETUBE_HOME_URL)
                     webViewRef = this
                 }
             }
