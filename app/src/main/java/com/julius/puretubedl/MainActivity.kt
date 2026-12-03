@@ -70,7 +70,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -184,12 +183,12 @@ class MainActivity : ComponentActivity() {
                         onDownload = { rawUrl, isMp3, quality, onProgress, onStatus ->
                             downloadMedia(rawUrl, isMp3, quality, onProgress, onStatus)
                         },
-                       onCancelDownload = {
-                        try {
-                            YoutubeDL.getInstance().destroyProcessById(DOWNLOAD_JOB_TAG)
-                        } catch (_: Exception) {
+                        onCancelDownload = {
+                            try {
+                                YoutubeDL.getInstance().destroyProcessById(DOWNLOAD_JOB_TAG)
+                            } catch (_: Exception) {
+                            }
                         }
-                    }
                     )
                 }
             }
@@ -429,11 +428,11 @@ fun PureTubeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedNavTab by remember { mutableIntStateOf(0) } // 0 = Home/DL, 1 = Downloads (Music/Video)
+    var selectedNavTab by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf("All") }
     var urlInput by remember { mutableStateOf(PURETUBE_HOME_URL) }
     var currentPageUrl by remember { mutableStateOf(PURETUBE_HOME_URL) }
-    var formatIdx by remember { mutableIntStateOf(0) } // 0 = MP4, 1 = MP3
+    var formatIdx by remember { mutableIntStateOf(0) }
     var selectedMp4Quality by remember { mutableStateOf("Best") }
     var selectedMp3Quality by remember { mutableStateOf("320k") }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -445,7 +444,7 @@ fun PureTubeScreen(
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     var downloadedFiles by remember { mutableStateOf(loadDownloadedMediaFiles()) }
-    var localSubTab by remember { mutableIntStateOf(0) } // 0 = Music (MP3), 1 = Video (MP4)
+    var localSubTab by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
 
     var activeMediaFile by remember { mutableStateOf<File?>(null) }
@@ -712,11 +711,7 @@ fun PureTubeScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
-                            placeholder = { Text("Search or paste URL") },
-                            colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
+                            placeholder = { Text("Search or paste URL") }
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Button(
@@ -932,13 +927,7 @@ fun PureTubeScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
-                        placeholder = { Text("Search local files") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unselectedBorderColor = MaterialTheme.colorScheme.outline
-                        )
+                        placeholder = { Text("Search local files") }
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
