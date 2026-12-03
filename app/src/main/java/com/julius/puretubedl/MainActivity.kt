@@ -155,14 +155,14 @@ class MainActivity : ComponentActivity() {
                 val request = YoutubeDLRequest(targetUrl).apply {
                     addOption("--no-playlist")
                     addOption("--no-overwrites")
-                    addOption("--extractor-args", "youtube:player_client=android,web")
+                    addOption("--extractor-args", "youtube:player_client=default,-android_creator")
                     addOption("-o", File(outDir, "%(title)s.%(ext)s").absolutePath)
                     if (isMp3) {
                         addOption("-x")
                         addOption("--audio-format", "mp3")
                         addOption("--audio-quality", "0")
                     } else {
-                        addOption("-f", "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba[ext=m4a]/bv*+ba")
+                        addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best")
                         addOption("--merge-output-format", "mp4")
                     }
                 }
