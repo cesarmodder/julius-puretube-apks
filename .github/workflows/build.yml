@@ -20,13 +20,19 @@ jobs:
           distribution: "temurin"
           cache: "gradle"
 
-      - name: Configure Android SDK and Packages
+      - name: Install Android Command-Line Tools and SDK Packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          CMDLINE_TOOLS_ZIP: commandlinetools-linux-11076708_latest.zip
         run: |
-          mkdir -p "$ANDROID_HOME"
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL "https://dl.google.com/android/repository/${CMDLINE_TOOLS_ZIP}" -o "/tmp/${CMDLINE_TOOLS_ZIP}"
+          unzip -q "/tmp/${CMDLINE_TOOLS_ZIP}" -d "/tmp/cmdline-extract"
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mv "/tmp/cmdline-extract/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Generate Gradle Wrapper if missing
