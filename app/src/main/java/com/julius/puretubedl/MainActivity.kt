@@ -184,12 +184,12 @@ class MainActivity : ComponentActivity() {
                         onDownload = { rawUrl, isMp3, quality, onProgress, onStatus ->
                             downloadMedia(rawUrl, isMp3, quality, onProgress, onStatus)
                         },
-                        onCancelDownload = {
-                            try {
-                                YoutubeDL.getInstance().destroyProcessByTag(DOWNLOAD_JOB_TAG)
-                            } catch (_: Exception) {
-                            }
+                       onCancelDownload = {
+                        try {
+                            YoutubeDL.getInstance().destroyProcessById(DOWNLOAD_JOB_TAG)
+                        } catch (_: Exception) {
                         }
+                    }
                     )
                 }
             }
@@ -714,11 +714,9 @@ fun PureTubeScreen(
                             },
                             placeholder = { Text("Search or paste URL") },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                            )
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        )
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Button(
